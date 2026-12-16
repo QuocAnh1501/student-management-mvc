@@ -1,29 +1,128 @@
+
 <?php
 // app/models/ClassModel.php
 require_once __DIR__ . '/../../config/DataBase.php';
+
 class ClassModel {
     public $class_code;
     public $class_name;
     public $major_code;
+
     private $db;
+
     public function __construct(DataBase $db) {
         $this->db = $db;
     }
+
+    // 1. Lấy danh sách tất cả lớp
     public function all() {
         $pdo = $this->db->getConnection();
-        $sql = "SELECT c.*, m.major_name 
-                FROM classes c 
-                JOIN majors m ON c.major_code = m.major_code 
+
+        $sql = "SELECT c.*, m.major_name
+                FROM classes c
+                JOIN majors m ON c.major_code = m.major_code
                 ORDER BY c.class_code ASC";
+
         $stmt = $pdo->prepare($sql);
         $stmt->execute();
+
         return $stmt->fetchAll();
     }
+
+    // 2. Tìm lớp theo mã lớp
     public function findById($class_code) {
         $pdo = $this->db->getConnection();
-        $stmt = $pdo->prepare("SELECT * FROM classes WHERE class_code = :code LIMIT 1");
+
+        $stmt = $pdo->prepare(
+            "SELECT * FROM classes
+             WHERE class_code = :code LIMIT 1"
+        );
+
         $stmt->bindValue(':code', $class_code, PDO::PARAM_STR);
         $stmt->execute();
+
         return $stmt->fetch();
+    }
+
+    // 3. Thêm mới hoặc cập nhật lớp
+    public function save($is_update = false) {
+        $pdo = $this->db->getConnection();
+
+        if ($is_update) {
+            $sql = "UPDATE classes
+                    SET class_name = :class_name,
+                        major_code = :major_code
+                    WHERE class_code = :class_code";
+        } else {
+            $sql = "INSERT INTO classes
+                    (class_code, class_name, major_code)
+                    VALUES
+                    (:class_code, :class_name, :major_code)";
+        }
+
+        $stmt = $pdo->prepare($sql);
+
+        $stmt->bindValue(
+            ':class_code',
+            $this->class_code,
+            PDO::PARAM_STR
+        );
+
+        $stmt->bindValue(
+            ':class_name',
+            $this->class_name,
+            PDO::PARAM_STR
+        );
+
+        $stmt->bindValue(
+            ':major_code',
+            $this->major_code,
+            PDO::PARAM_STR
+        );
+
+        return $stmt->execute();
+    }
+
+    // 4. Kiểm tra lớp có sinh viên hay không
+    public function hasStudents($class_code) {
+        $pdo = $this->db->getConnection();
+
+        $stmt = $pdo->prepare(
+            "SELECT COUNT(*) FROM students
+             WHERE class_code = :class_code"
+        );
+
+        $stmt->bindValue(
+            ':class_code',
+            $class_code,
+            PDO::PARAM_STR
+        );
+
+        $stmt->execute();
+
+        return $stmt->fetchColumn() > 0;
+    }
+
+    // 5. Xóa lớp
+    public function delete($class_code) {
+        // Không cho xóa lớp đang có sinh viên
+        if ($this->hasStudents($class_code)) {
+            return false;
+        }
+
+        $pdo = $this->db->getConnection();
+
+        $stmt = $pdo->prepare(
+            "DELETE FROM classes
+             WHERE class_code = :class_code"
+        );
+
+        $stmt->bindValue(
+            ':class_code',
+            $class_code,
+            PDO::PARAM_STR
+        );
+
+        return $stmt->execute();
     }
 }
